@@ -101,3 +101,46 @@ func TestRegisterServiceWithExplicitIP(t *testing.T) {
 		r.Respond(ctx)
 	})
 }
+
+// A question is answered on the interfaces the service is registered on, and on no other.
+func TestQueryAtOtherInterfaceIsNotAnswered(t *testing.T) {
+	for _, tc := range []struct {
+		ifaces   []string
+		answered bool
+	}{
+		{[]string{"eth0"}, true},
+		{[]string{"eth1"}, false},
+		{nil, true}, // registered everywhere
+	} {
+		sv, err := NewService(Config{
+			Host:   "Computer",
+			Name:   "Test",
+			Type:   "_asdf._tcp",
+			Port:   12345,
+			Ifaces: tc.ifaces,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		conn := newTestConn()
+		r := newResponder(conn)
+		msg := new(dns.Msg)
+		msg.SetQuestion("_asdf._tcp.local.", dns.TypePTR)
+		r.handleQuery(&Request{
+			msg:   msg,
+			from:  &net.UDPAddr{IP: net.IP{192, 168, 0, 1}, Port: 5353},
+			iface: &net.Interface{Index: 1, Name: "eth0"},
+		}, []*Service{&sv})
+
+		answered := false
+		select {
+		case <-conn.out:
+			answered = true
+		case <-time.After(100 * time.Millisecond):
+		}
+		if answered != tc.answered {
+			t.Errorf("registered at %v, asked at eth0: answered %v, want %v", tc.ifaces, answered, tc.answered)
+		}
+	}
+}
