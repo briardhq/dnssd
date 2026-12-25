@@ -8,7 +8,7 @@ import (
 	"os/signal"
 	"time"
 
-	"github.com/brutella/dnssd"
+	"github.com/briardhq/dnssd"
 )
 
 func main() {

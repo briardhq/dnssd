@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/brutella/dnssd/log"
+	"github.com/briardhq/dnssd/log"
 	"github.com/miekg/dns"
 )
 

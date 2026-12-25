@@ -1,3 +1,9 @@
+> **This is a fork**, kept only for as long as upstream lacks what it carries. The `briard` branch
+> is upstream **v1.2.14** plus one commit that keeps a service registered on some interfaces
+> (`Config.Ifaces`) from being answered for on the others, and the module path renamed to
+> `github.com/briardhq/dnssd` so that it needs no `replace` directive. Use upstream,
+> [brutella/dnssd](https://github.com/brutella/dnssd), for anything else.
+
 # DNS-SD
 
 [![Build Status](https://travis-ci.org/brutella/hc.svg)](https://travis-ci.org/brutella/dnssd)
