@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"runtime"
+	"sync"
 	"time"
 
 	"github.com/briardhq/dnssd/log"
@@ -119,7 +121,17 @@ type mdnsConn struct {
 	ipv4 *ipv4.PacketConn
 	ipv6 *ipv6.PacketConn
 	ch   chan *Request
+
+	// writing keeps the choice of an outgoing interface and the write that needs it together,
+	// where the choice is an option of the socket (see selectsBySocket).
+	writing sync.Mutex
 }
+
+// selectsBySocket is true where golang.org/x/net ignores the control message that names a
+// packet's outgoing interface. Every multicast packet then leaves by the one interface the system
+// picks, unless the socket is told otherwise before each write.
+// ref https://pkg.go.dev/golang.org/x/net/ipv4#pkg-note-BUG
+const selectsBySocket = runtime.GOOS == "windows"
 
 // NewMDNSConn returns a new mdns connection.
 func NewMDNSConn() (MDNSConn, error) {
@@ -394,6 +406,13 @@ func (c *mdnsConn) writeMsgTo(m *dns.Msg, iface *net.Interface, addr *net.UDPAdd
 					IfIndex: iface.Index,
 				}
 			}
+			if selectsBySocket && addr.IP.IsMulticast() {
+				c.writing.Lock()
+				defer c.writing.Unlock()
+				if err := c.ipv4.SetMulticastInterface(iface); err != nil {
+					return err
+				}
+			}
 			c.ipv4.PacketConn.SetWriteDeadline(time.Now().Add(time.Second))
 			if _, err = c.ipv4.WriteTo(out, ctrl, addr); err != nil {
 				return err
@@ -407,6 +426,13 @@ func (c *mdnsConn) writeMsgTo(m *dns.Msg, iface *net.Interface, addr *net.UDPAdd
 			if iface != nil {
 				ctrl = &ipv6.ControlMessage{
 					IfIndex: iface.Index,
+				}
+			}
+			if selectsBySocket && addr.IP.IsMulticast() {
+				c.writing.Lock()
+				defer c.writing.Unlock()
+				if err := c.ipv6.SetMulticastInterface(iface); err != nil {
+					return err
 				}
 			}
 			c.ipv6.PacketConn.SetWriteDeadline(time.Now().Add(time.Second))
